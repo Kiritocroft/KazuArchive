@@ -24,36 +24,64 @@ export function ScrollAtmosphereBackdrop() {
 
   const orbPrimaryRef = useRef<HTMLDivElement | null>(null);
   const orbSecondaryRef = useRef<HTMLDivElement | null>(null);
+  const pctTextRef = useRef<HTMLSpanElement | null>(null);
   const lastChapterRef = useRef<number>(0);
+  const lastShowBadgeRef = useRef<boolean>(false);
+  const lastShowHudRef = useRef<boolean>(true);
 
   const [chapterIndex, setChapterIndex] = useState<number>(0);
-  const [scrollPct, setScrollPct] = useState<number>(0);
+  const [showPctBadge, setShowPctBadge] = useState<boolean>(false);
+  const [showHud, setShowHud] = useState<boolean>(true);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     let rafId = 0;
+    let maxScroll = 1;
+    let chapterTops: number[] = [];
+
+    const measureLayout = () => {
+      const doc = document.documentElement;
+      maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 1);
+      const scrollY = window.scrollY;
+      chapterTops = CHAPTERS.map((ch) => {
+        const el = document.getElementById(ch.id);
+        return el ? el.getBoundingClientRect().top + scrollY : Number.POSITIVE_INFINITY;
+      });
+    };
 
     const update = () => {
       rafId = 0;
-      const doc = document.documentElement;
-      const maxScroll = Math.max(doc.scrollHeight - window.innerHeight, 1);
       const y = window.scrollY;
       const progress = Math.max(0, Math.min(1, y / maxScroll));
+      const pct = Math.round(progress * 100);
 
-      setScrollPct(Math.round(progress * 100));
+      // Update percentage directly in DOM to avoid 60fps React re-renders while scrolling
+      if (pctTextRef.current) {
+        pctTextRef.current.textContent = `${String(pct).padStart(2, '0')}%`;
+      }
+
+      const nextShowBadge = pct >= 14;
+      if (nextShowBadge !== lastShowBadgeRef.current) {
+        lastShowBadgeRef.current = nextShowBadge;
+        setShowPctBadge(nextShowBadge);
+      }
+
+      const nextShowHud = pct < 96;
+      if (nextShowHud !== lastShowHudRef.current) {
+        lastShowHudRef.current = nextShowHud;
+        setShowHud(nextShowHud);
+      }
+
       soundEngine.setScrollMood(progress);
 
-      // Detect active chapter based on viewport mid-line
-      const mid = window.innerHeight * 0.42;
+      // Detect active chapter from cached document offsets (0 layout reflows per scroll frame)
+      const midY = y + window.innerHeight * 0.42;
       let detected = 0;
-      CHAPTERS.forEach((ch, idx) => {
-        const el = document.getElementById(ch.id);
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= mid) {
+      for (let idx = 0; idx < chapterTops.length; idx += 1) {
+        if (chapterTops[idx] <= midY) {
           detected = idx;
         }
-      });
+      }
 
       if (detected !== lastChapterRef.current) {
         lastChapterRef.current = detected;
@@ -85,20 +113,25 @@ export function ScrollAtmosphereBackdrop() {
       }
     };
 
+    const onResize = () => {
+      measureLayout();
+      onScroll();
+    };
+
+    measureLayout();
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
     };
   }, [motionPaused, reducedMotion, activeGame.slug]);
 
   const activeChapter = CHAPTERS[chapterIndex] ?? CHAPTERS[0];
   const activeTrack = getWorldOstTrack(activeGame.slug);
   const isLight = activeGame.polarity === 'light';
-  const showHud = scrollPct >= 0 && scrollPct < 96;
 
   return (
     <>
@@ -158,21 +191,24 @@ export function ScrollAtmosphereBackdrop() {
           </span>
         </button>
 
-        {scrollPct >= 14 && (
-          <>
-            <span className="h-3.5 w-px shrink-0" style={{ backgroundColor: 'var(--border-hairline)' }} />
-            <span
-              className="inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold tracking-[0.12em] uppercase shrink-0"
-              style={{ color: 'var(--fg-secondary)' }}
-            >
-              <AudioLines size={12} style={{ color: 'var(--accent-secondary)' }} aria-hidden="true" />
-              <span>{activeChapter.code}</span>
-              <span className="tabular-nums" style={{ color: 'var(--accent)' }}>
-                {String(scrollPct).padStart(2, '0')}%
-              </span>
-            </span>
-          </>
-        )}
+        <span
+          className={showPctBadge ? 'h-3.5 w-px shrink-0' : 'hidden'}
+          style={{ backgroundColor: 'var(--border-hairline)' }}
+        />
+        <span
+          className={
+            showPctBadge
+              ? 'inline-flex items-center gap-1.5 font-mono-tech text-[10px] font-bold tracking-[0.12em] uppercase shrink-0'
+              : 'hidden'
+          }
+          style={{ color: 'var(--fg-secondary)' }}
+        >
+          <AudioLines size={12} style={{ color: 'var(--accent-secondary)' }} aria-hidden="true" />
+          <span>{activeChapter.code}</span>
+          <span ref={pctTextRef} className="tabular-nums" style={{ color: 'var(--accent)' }}>
+            00%
+          </span>
+        </span>
       </div>
     </>
   );

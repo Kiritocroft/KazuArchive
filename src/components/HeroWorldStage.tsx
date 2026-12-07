@@ -247,11 +247,49 @@ export function HeroWorldStage({ isDetailPage = false }: HeroWorldStageProps) {
           })
         : [];
 
+    let stageRect = stageEl.getBoundingClientRect();
+    let hoverRafId = 0;
+    let pendingPointer: { x: number; y: number; target: HTMLElement | null } | null = null;
+
+    const refreshStageRect = () => {
+      stageRect = stageEl.getBoundingClientRect();
+    };
+
+    const runHoverHitTest = () => {
+      hoverRafId = 0;
+      const ev = pendingPointer;
+      if (!ev) return;
+
+      // Only hit-test stage cutout pixels when cursor is not over left UI controls/buttons
+      const overUiControl = Boolean(ev.target?.closest('a, button, input, select, [data-stage-ui="true"]'));
+      if (overUiControl) {
+        if (lastHoveredIdRef.current !== null && !ev.target?.closest('[data-roster-row="true"]')) {
+          lastHoveredIdRef.current = null;
+          setHoveredCharId(null);
+        }
+        return;
+      }
+
+      if (window.innerWidth >= 1024) {
+        const hit = pickOpaqueCharacterAt(ev.x, ev.y);
+        const nextId = hit?.char.id ?? null;
+        if (nextId !== lastHoveredIdRef.current) {
+          lastHoveredIdRef.current = nextId;
+          setHoveredCharId(nextId);
+          if (hit) {
+            soundEngine.playHover(activeGame.soundProfile.baseFreq * (1 + hit.idx * 0.08));
+          }
+        }
+      }
+    };
+
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== 'mouse') return;
-      const rect = stageEl.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      if (stageRect.width <= 0 || stageRect.height <= 0) {
+        refreshStageRect();
+      }
+      const nx = ((e.clientX - stageRect.left) / Math.max(stageRect.width, 1) - 0.5) * 2;
+      const ny = ((e.clientY - stageRect.top) / Math.max(stageRect.height, 1) - 0.5) * 2;
 
       motifX?.(-nx * 14);
       motifY?.(-ny * 8);
@@ -262,27 +300,9 @@ export function HeroWorldStage({ isDetailPage = false }: HeroWorldStageProps) {
         q.yTo(ny * 8 * q.parallax);
       });
 
-      // Only hit-test stage PNG pixels when cursor is not over left UI controls/buttons
-      const target = e.target as HTMLElement | null;
-      const overUiControl = Boolean(target?.closest('a, button, input, select, [data-stage-ui="true"]'));
-      if (overUiControl) {
-        if (lastHoveredIdRef.current !== null && !target?.closest('[data-roster-row="true"]')) {
-          lastHoveredIdRef.current = null;
-          setHoveredCharId(null);
-        }
-        return;
-      }
-
-      if (window.innerWidth >= 1024) {
-        const hit = pickOpaqueCharacterAt(e.clientX, e.clientY);
-        const nextId = hit?.char.id ?? null;
-        if (nextId !== lastHoveredIdRef.current) {
-          lastHoveredIdRef.current = nextId;
-          setHoveredCharId(nextId);
-          if (hit) {
-            soundEngine.playHover(activeGame.soundProfile.baseFreq * (1 + hit.idx * 0.08));
-          }
-        }
+      pendingPointer = { x: e.clientX, y: e.clientY, target: e.target as HTMLElement | null };
+      if (!hoverRafId) {
+        hoverRafId = window.requestAnimationFrame(runHoverHitTest);
       }
     };
 
@@ -299,6 +319,11 @@ export function HeroWorldStage({ isDetailPage = false }: HeroWorldStageProps) {
     };
 
     const onLeave = () => {
+      if (hoverRafId) {
+        window.cancelAnimationFrame(hoverRafId);
+        hoverRafId = 0;
+      }
+      pendingPointer = null;
       motifX?.(0);
       motifY?.(0);
       charQuickers.forEach((q) => {
@@ -312,13 +337,18 @@ export function HeroWorldStage({ isDetailPage = false }: HeroWorldStageProps) {
       }
     };
 
+    stageEl.addEventListener('pointerenter', refreshStageRect, { passive: true });
     stageEl.addEventListener('pointermove', onMove, { passive: true });
     stageEl.addEventListener('click', onClick);
     stageEl.addEventListener('pointerleave', onLeave);
+    window.addEventListener('resize', refreshStageRect, { passive: true });
     return () => {
+      if (hoverRafId) window.cancelAnimationFrame(hoverRafId);
+      stageEl.removeEventListener('pointerenter', refreshStageRect);
       stageEl.removeEventListener('pointermove', onMove);
       stageEl.removeEventListener('click', onClick);
       stageEl.removeEventListener('pointerleave', onLeave);
+      window.removeEventListener('resize', refreshStageRect);
     };
   }, [
     stageCharacters,
@@ -454,19 +484,24 @@ export function HeroWorldStage({ isDetailPage = false }: HeroWorldStageProps) {
                 style={{ transformOrigin: '50% 92%' }}
               >
                 <div
-                  className="relative h-full w-full flex items-end justify-center transition-[transform,filter] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform"
+                  className="relative h-full w-full flex items-end justify-center transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
                   style={{
                     transform: poseStyle.innerTransform,
-                    filter: isFocused
-                      ? `drop-shadow(0 0 28px ${char.heroPose.rimColor}) drop-shadow(0 22px 26px var(--shadow-ground))`
-                      : `drop-shadow(0 18px 24px var(--shadow-ground))`,
                   }}
                 >
+                  {/* Compositor-only radial rim spotlight aura (zero per-frame drop-shadow repaint) */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-[8%_4%_4%_4%] rounded-full transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    style={{
+                      opacity: isFocused ? 0.82 : 0,
+                      background: `radial-gradient(ellipse 68% 60% at 50% 48%, ${char.heroPose.rimColor}55 0%, ${char.heroPose.rimColor}18 48%, transparent 74%)`,
+                    }}
+                  />
                   <CharacterFigure
                     character={char}
-                    noShadow
                     priority={idx === 0}
-                    className="h-full w-full"
+                    className="relative z-10 h-full w-full"
                     imgRef={(el) => {
                       charImgRefs.current[idx] = el;
                     }}

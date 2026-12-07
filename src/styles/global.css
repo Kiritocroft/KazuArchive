@@ -195,14 +195,10 @@
 
 @keyframes cursorShockwave {
   0% {
-    width: 16px;
-    height: 16px;
-    transform: translate(-50%, -50%) scale(0.5);
+    transform: translate(-50%, -50%) scale(0.25);
     opacity: 0.92;
   }
   100% {
-    width: 64px;
-    height: 64px;
     transform: translate(-50%, -50%) scale(1.25);
     opacity: 0;
   }
@@ -210,6 +206,8 @@
 
 @layer components {
   .cursor-shockwave {
+    width: 64px;
+    height: 64px;
     animation: cursorShockwave 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
     will-change: transform, opacity;
   }
@@ -435,18 +433,22 @@
   .world-thumb-card {
     perspective: 1100px;
     transform-style: preserve-3d;
+    contain: layout style;
   }
 
   .world-thumb-inner {
     transform-style: preserve-3d;
-    transition: border-color 240ms var(--ease-enter),
-      box-shadow 320ms var(--ease-enter);
-    will-change: transform;
+    transition: border-color 240ms var(--ease-enter);
   }
 
   .world-thumb-char {
-    transition: transform 420ms var(--ease-spring),
-      filter 300ms var(--ease-enter);
+    transition: transform 420ms var(--ease-spring);
+  }
+
+  .world-thumb-card:hover .world-thumb-inner,
+  .world-thumb-card:focus-within .world-thumb-inner,
+  .world-thumb-card:hover .world-thumb-char,
+  .world-thumb-card:focus-within .world-thumb-char {
     will-change: transform;
   }
 

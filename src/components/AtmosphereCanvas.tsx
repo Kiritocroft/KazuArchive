@@ -51,7 +51,7 @@ export function AtmosphereCanvas({ world, paused }: AtmosphereCanvasProps) {
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: false,
         alpha: false,
         powerPreference: 'high-performance',
       });
@@ -59,7 +59,7 @@ export function AtmosphereCanvas({ world, paused }: AtmosphereCanvasProps) {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || 640);
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -131,13 +131,20 @@ export function AtmosphereCanvas({ world, paused }: AtmosphereCanvasProps) {
     renderer.autoClear = false;
 
     const mouseTarget = new THREE.Vector2(0.5, 0.5);
+    let inView = true;
+    let cachedRect = container.getBoundingClientRect();
+    let loopRunning = false;
+
+    const refreshRect = () => {
+      cachedRect = container.getBoundingClientRect();
+    };
+
     const onPointerMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return;
-      const rect = container.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      if (!inView || document.hidden || e.pointerType !== 'mouse') return;
+      if (cachedRect.width <= 0 || cachedRect.height <= 0) return;
       mouseTarget.set(
-        THREE.MathUtils.clamp((e.clientX - rect.left) / rect.width, 0, 1),
-        THREE.MathUtils.clamp(1 - (e.clientY - rect.top) / rect.height, 0, 1)
+        THREE.MathUtils.clamp((e.clientX - cachedRect.left) / cachedRect.width, 0, 1),
+        THREE.MathUtils.clamp(1 - (e.clientY - cachedRect.top) / cachedRect.height, 0, 1)
       );
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -145,24 +152,17 @@ export function AtmosphereCanvas({ world, paused }: AtmosphereCanvasProps) {
     const resizeObserver = new ResizeObserver(() => {
       const w = Math.max(container.clientWidth, 1);
       const h = Math.max(container.clientHeight, 1);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(w, h);
       uniforms.uResolution.value.set(w, h);
       particleCamera.aspect = w / h;
       particleCamera.updateProjectionMatrix();
-      if (targetRef.current.paused) {
+      refreshRect();
+      if (targetRef.current.paused || !loopRunning) {
         renderOnce();
       }
     });
     resizeObserver.observe(container);
-
-    let inView = true;
-    const io = new IntersectionObserver(
-      (entries) => {
-        inView = entries[0]?.isIntersecting ?? true;
-      },
-      { threshold: 0.02 }
-    );
-    io.observe(container);
 
     const clock = new THREE.Clock();
     let elapsed = 0;
@@ -193,8 +193,6 @@ export function AtmosphereCanvas({ world, paused }: AtmosphereCanvasProps) {
       }
       uniforms.uPulse.value = t.pulse;
 
-      if (!inView || document.hidden) return;
-
       if (!t.paused) {
         elapsed += dt;
         uniforms.uTime.value = elapsed;
@@ -224,12 +222,39 @@ export function AtmosphereCanvas({ world, paused }: AtmosphereCanvasProps) {
       renderOnce();
     };
 
+    const syncLoopState = () => {
+      const shouldRun = inView && !document.hidden;
+      if (shouldRun && !loopRunning) {
+        loopRunning = true;
+        clock.getDelta();
+        renderer.setAnimationLoop(frame);
+      } else if (!shouldRun && loopRunning) {
+        loopRunning = false;
+        renderer.setAnimationLoop(null);
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries[0]?.isIntersecting ?? true;
+        if (inView) refreshRect();
+        syncLoopState();
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(container);
+
+    const onVisibilityChange = () => syncLoopState();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     renderOnce();
-    renderer.setAnimationLoop(frame);
+    syncLoopState();
 
     return () => {
+      loopRunning = false;
       renderer.setAnimationLoop(null);
       window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       io.disconnect();
       quadGeo.dispose();

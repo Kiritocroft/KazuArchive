@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, X } from 'lucide-react';
 import { useArchive } from '../context/ArchiveContext';
+import { preloadWorldStage } from '../utils/imagePreloader';
 
 export function MinimapRail({ navigateOnPick = false }: { navigateOnPick?: boolean }) {
   const {
@@ -13,6 +14,7 @@ export function MinimapRail({ navigateOnPick = false }: { navigateOnPick?: boole
     overdriveUnlocked,
     worldSelectorOpen,
     setWorldSelectorOpen,
+    customPngMap,
   } = useArchive();
   const navigate = useNavigate();
 
@@ -84,6 +86,7 @@ export function MinimapRail({ navigateOnPick = false }: { navigateOnPick?: boole
               data-cursor="switch"
               aria-label={`Switch to slot ${game.slotNumber}: ${game.title}`}
               aria-current={active ? 'true' : undefined}
+              onPointerEnter={() => preloadWorldStage(game, customPngMap)}
               onClick={() => selectWorld(game.slug)}
               className="group relative flex h-8 w-12 items-center justify-between rounded-xs px-1.5 font-mono-tech text-[11px] transition-colors"
               style={{
@@ -187,6 +190,7 @@ export function MinimapRail({ navigateOnPick = false }: { navigateOnPick?: boole
                   <button
                     key={game.slug}
                     type="button"
+                    onPointerEnter={() => preloadWorldStage(game, customPngMap)}
                     onClick={() => selectWorld(game.slug)}
                     className="flex min-h-[54px] items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-left transition-colors"
                     style={{

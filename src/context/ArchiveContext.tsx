@@ -18,6 +18,7 @@ import {
   type GameWorld,
 } from '../data/games';
 import { soundEngine } from '../utils/soundEngine';
+import { preloadAdjacentWorlds, preloadWorldStage } from '../utils/imagePreloader';
 
 export type StageFormation = 'editorial' | 'lineup';
 export type DirectorDialogKind = null | 'crossover' | 'png-tester';
@@ -175,6 +176,11 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
   }, [activeGame]);
 
   useEffect(() => {
+    if (!preloaderDone) return;
+    preloadAdjacentWorlds(activeGame, customPngMap);
+  }, [activeGame, customPngMap, preloaderDone]);
+
+  useEffect(() => {
     setVisitedSlugs((prev) => {
       if (prev.includes(activeGame.slug)) return prev;
       const next = [...prev, activeGame.slug];
@@ -305,6 +311,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       }
 
       if (useTransition && preloaderDone && !motionPaused) {
+        preloadWorldStage(target, customPngMap);
         const curIdx = GAMES.findIndex((g) => g.slug === activeSlug);
         const nextIdx = GAMES.findIndex((g) => g.slug === target.slug);
         const direction: -1 | 1 = nextIdx >= curIdx ? 1 : -1;
@@ -318,7 +325,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         commitWorldTransition(target.slug);
       }
     },
-    [activeSlug, crossoverActive, preloaderDone, motionPaused, commitWorldTransition]
+    [activeSlug, crossoverActive, customPngMap, preloaderDone, motionPaused, commitWorldTransition]
   );
 
   const stepActiveGame = useCallback(
@@ -328,6 +335,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
       const target = GAMES[nextIdx];
       soundEngine.playShutterTransition(target.soundProfile);
       if (preloaderDone && !motionPaused) {
+        preloadWorldStage(target, customPngMap);
         transitionNonceRef.current += 1;
         setPendingTransition({
           target,
@@ -338,7 +346,7 @@ export function ArchiveProvider({ children }: { children: ReactNode }) {
         commitWorldTransition(target.slug);
       }
     },
-    [activeGame.slug, preloaderDone, motionPaused, commitWorldTransition]
+    [activeGame.slug, customPngMap, preloaderDone, motionPaused, commitWorldTransition]
   );
 
   const triggerStageFx = useCallback(

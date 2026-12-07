@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -7,6 +7,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { GAMES, type GameWorld } from '../data/games';
 import { useArchive } from '../context/ArchiveContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { preloadWorldStage } from '../utils/imagePreloader';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -145,27 +146,52 @@ function WorldThumbnailCard({
 }: WorldThumbnailCardProps) {
   const { customPngMap } = useArchive();
   const innerRef = useRef<HTMLDivElement | null>(null);
+  const cardRectRef = useRef<DOMRect | null>(null);
+  const quickTiltRef = useRef<{ rx: (v: number) => void; ry: (v: number) => void } | null>(null);
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el || reducedMotion || motionPaused) {
+      quickTiltRef.current = null;
+      return;
+    }
+    quickTiltRef.current = {
+      rx: gsap.quickTo(el, 'rotateX', { duration: 0.3, ease: 'power2.out' }),
+      ry: gsap.quickTo(el, 'rotateY', { duration: 0.3, ease: 'power2.out' }),
+    };
+    return () => {
+      quickTiltRef.current = null;
+    };
+  }, [reducedMotion, motionPaused]);
 
   const popoutChar = useMemo(() => {
     const slug = world.galleryPopoutSlugs[0];
     return world.characters.find((c) => c.slug === slug) ?? world.characters[0];
   }, [world]);
 
+  const handlePointerEnter = (e: ReactPointerEvent<HTMLDivElement>) => {
+    cardRectRef.current = e.currentTarget.getBoundingClientRect();
+    preloadWorldStage(world, customPngMap);
+  };
+
   const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (reducedMotion || motionPaused || e.pointerType !== 'mouse' || !innerRef.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const rx = ((e.clientY - rect.top) / rect.height - 0.5) * -8;
-    const ry = ((e.clientX - rect.left) / rect.width - 0.5) * 8;
-    const mx = ((e.clientX - rect.left) / rect.width) * 100;
-    const my = ((e.clientY - rect.top) / rect.height) * 100;
+    const rect = cardRectRef.current ?? e.currentTarget.getBoundingClientRect();
+    cardRectRef.current = rect;
+    const rx = ((e.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * -8;
+    const ry = ((e.clientX - rect.left) / Math.max(rect.width, 1) - 0.5) * 8;
+    const mx = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 100;
+    const my = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 100;
     innerRef.current.style.setProperty('--mx', `${mx.toFixed(1)}%`);
     innerRef.current.style.setProperty('--my', `${my.toFixed(1)}%`);
-    gsap.to(innerRef.current, { rotateX: rx, rotateY: ry, duration: 0.3, ease: 'power2.out', overwrite: 'auto' });
+    quickTiltRef.current?.rx(rx);
+    quickTiltRef.current?.ry(ry);
   };
 
   const handlePointerLeave = () => {
-    if (!innerRef.current) return;
-    gsap.to(innerRef.current, { rotateX: 0, rotateY: 0, duration: 0.5, ease: 'power3.out', overwrite: 'auto' });
+    cardRectRef.current = null;
+    quickTiltRef.current?.rx(0);
+    quickTiltRef.current?.ry(0);
   };
 
   const isWide = world.galleryCardSize === 'wide';
@@ -177,6 +203,7 @@ function WorldThumbnailCard({
   return (
     <article
       onClick={() => onActivate(world.slug)}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       data-cursor="open"

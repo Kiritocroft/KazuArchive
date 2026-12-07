@@ -171,7 +171,7 @@ function makeChar(
     name,
     role,
     faction,
-    pngPath: `/characters/${gameSlug}/${slug}.png`,
+    pngPath: `/characters/${gameSlug}/${slug}.webp`,
     bundledPng,
     defaultDepth,
     stageOrder,
