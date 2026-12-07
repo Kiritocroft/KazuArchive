@@ -575,26 +575,26 @@ export function WorldHudLayer({ world }: { world: GameWorld }) {
             </span>
           </div>
 
-          <div className="hidden xl:flex absolute right-24 bottom-6 w-[348px] flex-col gap-1.5 rounded-xs border border-[#2D78B8] bg-[#071930]/96 px-3.5 py-2 shadow-xl">
+          <div className="hidden xl:flex absolute right-16 bottom-6 w-[294px] flex-col gap-1 rounded-xs border border-[#2D78B8] bg-[#071930]/96 px-3 py-1.5 shadow-xl">
             {[
               { name: 'CLOUD', hp: 'HP 4820', mp: 'MP 118', atb2: 100, limit: 88 },
               { name: 'TIFA', hp: 'HP 4190', mp: 'MP 096', atb2: 64, limit: 58 },
             ].map((member, idx) => (
               <div
                 key={member.name}
-                className={`flex items-center justify-between gap-2 ${idx === 1 ? 'border-t border-[#1B4673] pt-1.5' : ''}`}
+                className={`flex items-center justify-between gap-1.5 ${idx === 1 ? 'border-t border-[#1B4673] pt-1' : ''}`}
               >
-                <span className="font-display text-xs font-bold tracking-[0.1em] text-white">{member.name}</span>
-                <div className="flex items-center gap-2 font-mono-tech text-[10px]">
+                <span className="font-display text-[11px] font-bold tracking-[0.08em] text-white">{member.name}</span>
+                <div className="flex items-center gap-1.5 font-mono-tech text-[10px]">
                   <span className="font-bold text-[#3CF4BC]">{member.hp}</span>
                   <span className="text-[#7FD8FF]">{member.mp}</span>
                   <span className="flex items-center gap-0.5">
-                    <span className="h-1.5 w-8 rounded-[1px] bg-[#38BDF8]" />
-                    <span className="h-1.5 w-8 overflow-hidden rounded-[1px] bg-[#13395A]">
+                    <span className="h-1.5 w-6 rounded-[1px] bg-[#38BDF8]" />
+                    <span className="h-1.5 w-6 overflow-hidden rounded-[1px] bg-[#13395A]">
                       <span className="block h-full bg-[#38BDF8]" style={{ width: `${member.atb2}%` }} />
                     </span>
                   </span>
-                  <span className="h-1.5 w-7 overflow-hidden rounded-[1px] bg-[#4A2506]">
+                  <span className="h-1.5 w-5 overflow-hidden rounded-[1px] bg-[#4A2506]">
                     <span className="block h-full bg-[#F59E0B]" style={{ width: `${member.limit}%` }} />
                   </span>
                 </div>
