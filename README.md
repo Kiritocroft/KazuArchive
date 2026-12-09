@@ -4,18 +4,9 @@ Interactive 13-world personal game archive built with React, TypeScript, GSAP, L
 
 ## Showcase
 
-<!-- =========================================================================
-  UPLOAD VIDEO SHOWCASE DI SINI:
-  1. Buka README.md ini di GitHub -> klik Edit (ikon pensil).
-  2. Drag & drop file video (mis. kazucrive-remotion.mp4) langsung ke area
-     di bawah komentar ini; GitHub akan otomatis menghasilkan link
-     https://github.com/user-attachments/assets/... yang langsung jadi player.
-  3. Hapus baris placeholder jika sudah terpasang.
-========================================================================= -->
 
-<!-- PASTE / DRAG-AND-DROP SHOWCASE VIDEO URL BELOW THIS LINE -->
+https://github.com/user-attachments/assets/52e753da-d305-4fc8-8aa3-0088d06975d5
 
-<!-- END SHOWCASE VIDEO -->
 
 ## 13 Game Worlds
 
